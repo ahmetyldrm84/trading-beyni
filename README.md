@@ -66,7 +66,7 @@ Bot, deponun **Actions** sekmesindeki "Trading Beyni" iş akışının içinde k
 | `ACIL_UYARI` | `acik` | Açık pozisyonda sert ters hareket uyarısı. Kapatmak için `kapali` |
 | `TREND_FILTRESI` | `acik` | 4 saatlik trend filtresi: BTC'nin ya da coinin 4 saatlik trendi (EMA20/EMA50) aşağıyken LONG, yukarıyken SHORT kartı verilmez. Kapatmak için `kapali` |
 | `SERT_HAREKET_ALARMI` | `kapali` | Piyasa geneli "SERT HAREKET ALARMI" mesajı (BTC/ETH/SOL ve hacimli coinlerde büyük hareket haberi). Açmak için `acik`. Açık pozisyon ACİL uyarısından bağımsızdır |
-| `ACIL_5DK` / `ACIL_15DK` | `1.5` / `2.5` | Acil uyarı eşikleri (% aleyhe hareket) |
+| `ACIL_5DK` / `ACIL_15DK` | `1.5` / `2.5` | Acil uyarı eşikleri (% aleyhe hareket). Ayrıca stopu bilinen pozisyon zarardayken fiyat 5 dakikada stop mesafesinin yarısını, 15 dakikada dörtte üçünü kat ederse de uyarı gelir |
 | `STOCK_AUTO` | `kapali` | NASDAQ otomatik taraması |
 
 Ayar değiştirince yeni turda geçerli olur. Hemen geçsin istersen Actions → Trading Beyni → çalışan turu **Cancel**, sonra **Run workflow**.
