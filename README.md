@@ -64,6 +64,7 @@ Bot, deponun **Actions** sekmesindeki "Trading Beyni" iş akışının içinde k
 | `ON_ELEME` | `acik` | Otomatik taramada önce ücretsiz kural kontrolü; aday yoksa model çağrılmaz. Her taramada modeli çağırmak için `kapali` |
 | `ON_ELEME_AZAMI_SAAT` | `4` | Bu kadar saattir model hiç bakmadıysa aday olmasa da bir kez bakar. `0` = hiç |
 | `ACIL_UYARI` | `acik` | Açık pozisyonda sert ters hareket uyarısı. Kapatmak için `kapali` |
+| `TREND_FILTRESI` | `acik` | 4 saatlik trend filtresi: BTC'nin ya da coinin 4 saatlik trendi (EMA20/EMA50) aşağıyken LONG, yukarıyken SHORT kartı verilmez. Kapatmak için `kapali` |
 | `ACIL_5DK` / `ACIL_15DK` | `1.5` / `2.5` | Acil uyarı eşikleri (% aleyhe hareket) |
 | `STOCK_AUTO` | `kapali` | NASDAQ otomatik taraması |
 
