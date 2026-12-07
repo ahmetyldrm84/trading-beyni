@@ -226,3 +226,24 @@ export function openR(card: CardLevels, price: number): number {
   if (!risk) return 0;
   return Math.round((((price - card.entry) * (card.direction === 'SHORT' ? -1 : 1)) / risk) * 100) / 100;
 }
+
+/**
+ * Pozisyon, stop'ta hedef kayıptan (bakiyenin sabit risk yüzdesi) belirgin büyük kaybettirecekse
+ * riski hedefe indiren büyüklüğü hesaplar. Sorun yoksa null.
+ * size: pozisyon büyüklüğü (USDT). tolerans: hedefin kaç katına kadar ses çıkarılmaz.
+ */
+export function correctedSize(
+  entry: number,
+  stopLoss: number,
+  size: number,
+  targetLoss: number,
+  leverage?: number | null,
+  tolerans = 1.1,
+): { loss: number; size: number; reduce: number; margin: number | null } | null {
+  const slPct = Math.abs(entry - stopLoss) / entry;
+  if (!(entry > 0) || !(size > 0) || !(targetLoss > 0) || !(slPct > 0)) return null;
+  const loss = size * slPct;
+  if (loss <= targetLoss * tolerans) return null;
+  const yeni = targetLoss / slPct;
+  return { loss, size: yeni, reduce: size - yeni, margin: leverage && leverage > 0 ? yeni / leverage : null };
+}

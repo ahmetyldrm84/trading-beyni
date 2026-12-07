@@ -7,6 +7,7 @@ import { RULES, UserConstraints, computeLimits, EffectiveLimits, normalizeCoin }
 import { LlmDecision, TradeCard, validateDecision } from './validation';
 import { renderCard, renderKillSwitch, renderNoTrade } from './render';
 import { PreCandidate, preScreen, quietSummary } from './prescreen';
+import { TREND_FILTER_ON, trendAd, trendBlock } from './trend';
 
 export interface ScanRequest {
   trigger: 'MANUAL' | 'AUTO' | 'PHOTO';
@@ -63,7 +64,7 @@ DEĞİŞMEZ KURALLAR (kod da ayrıca denetler; ihlal eden öneri reddedilir):
 - Pozisyon büyüklüğünü SİSTEM hesaplar: her işlemde stop'ta kayıp bakiyenin %${Math.min(RULES.RISK_PCT, limits.maxLossPct)}'i olacak şekilde marj belirlenir. margin_usdt alanına 0 yaz; senin işin doğru giriş, stop ve hedefi seçmek.
 - SL mesafesi% < ${RULES.LIQ_SAFETY}/kaldıraç olmalı (likidasyondan önce SL).
 - Risk/ödül en az 1:${RULES.MIN_RR} (altı reddedilir). Hedefi yapısal seviyeye koy; oranı tutturmak için stopu daraltma.
-- Entry canlı fiyata yakın olmalı (≤%${RULES.MAX_ENTRY_DEVIATION_PCT}).
+${TREND_FILTER_ON ? '- 4 SAATLİK TREND FİLTRESİ: BTC\'nin ya da coinin 4 saatlik trendi (trend_4h) DOWN iken LONG, UP iken SHORT önerme; kod reddeder. Trende uygun kurulum yoksa NO_TRADE.\n' : ''}- Entry canlı fiyata yakın olmalı (≤%${RULES.MAX_ENTRY_DEVIATION_PCT}).
 - Güven < ${limits.minConfidence} ise decision = "NO_TRADE". Emin değilsen NO_TRADE de; bu geçerli ve saygın bir cevaptır.
 ${limits.bannedCoins.length ? `- Yasaklı coinler: ${limits.bannedCoins.join(', ')}\n` : ''}${limits.allowedCoins ? `- Sadece şu coinler: ${limits.allowedCoins.join(', ')}\n` : ''}${limits.allowedDirections.length < 2 ? `- Sadece yön: ${limits.allowedDirections.join(', ')}\n` : ''}
 KULLANICININ KALICI TALİMATLARI (kuralları sadece SIKILAŞTIRIR, asla gevşetemez):
@@ -83,6 +84,7 @@ SADECE şu yapıda ham JSON döndür (markdown yok):
       veri_kaynagi: s.source,
       zaman: s.fetchedAt,
       fear_greed: s.fearGreed,
+      btc_trend_4h: s.btcTrend4h,
       majors: s.majors.map((m) => ({ s: m.symbol, p: m.price, ch24: +m.change24h.toFixed(2) })),
       en_hacimli_coinler: s.top50.map((t) => [t.symbol, t.price, t.change24h, Math.round(t.quoteVolume / 1e6) + 'M', t.funding ?? null]),
       coin_format: '[coin, fiyat, 24s%, 24s hacim USDT, funding]',
@@ -100,8 +102,10 @@ SADECE şu yapıda ham JSON döndür (markdown yok):
     try {
       const snapshot = await this.market.getSnapshot();
       if (snapshot.features.length < 3) return null;
-      const candidates = preScreen(snapshot.features);
-      const summary = candidates.length ? candidates.map((c) => `${c.symbol} ${c.direction} (${c.why})`).join('; ') : quietSummary(snapshot.features);
+      const candidates = preScreen(snapshot.features, snapshot.btcTrend4h);
+      const summary = candidates.length
+        ? candidates.map((c) => `${c.symbol} ${c.direction} (${c.why})`).join('; ')
+        : `${quietSummary(snapshot.features)}${TREND_FILTER_ON ? ` · BTC 4s trend ${trendAd(snapshot.btcTrend4h)}` : ''}`;
       if (!candidates.length) {
         await this.prisma.owner.update({ where: { id: 1 }, data: { last_scan_at: new Date() } });
         await this.log('AUTO', snapshot.source, null, 'ELENDI', summary.slice(0, 500), null, t0);
@@ -197,6 +201,13 @@ SADECE şu yapıda ham JSON döndür (markdown yok):
       await this.prisma.owner.update({ where: { id: 1 }, data: { last_scan_at: new Date() } });
 
       if (v.status === 'TRADE') {
+        // 4 saatlik trend filtresi: trende ters kart gönderilmez (model çağrısı yok, kural).
+        const coinTrend = snapshot.features.find((x) => x.symbol === v.card.symbol)?.trend_4h ?? (TREND_FILTER_ON ? await this.market.getTrend4h(v.card.symbol, snapshot.source) : null);
+        const engel = trendBlock(v.card.direction, v.card.symbol, coinTrend, snapshot.btcTrend4h);
+        if (engel) {
+          await this.log(req.trigger, snapshot.source, model, 'REJECTED', `${v.card.symbol} ${v.card.direction}: ${engel}`.slice(0, 500), null, t0);
+          return { status: 'NO_TRADE', text: renderNoTrade(engel, { ...meta, rejected: true }), model, source: snapshot.source, snapshot, raw };
+        }
         const text = renderCard(v.card, meta);
         await this.log(req.trigger, snapshot.source, model, 'TRADE', `${v.card.symbol} ${v.card.direction} conf=${v.card.confidence}`, null, t0);
         return { status: 'TRADE', text, card: v.card, model, source: snapshot.source, snapshot, raw };

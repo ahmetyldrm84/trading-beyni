@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { card_result, position } from '../prisma/prisma.service';
 import { LlmService } from '../llm/llm.service';
 import { MarketService } from '../market/market.service';
-import { CleanPosition, EMERGENCY_DEFAULTS, PricePoint, ShotPosition, cleanPosition, emergency, fmtPnl, levelHit, openR, pnlAt, resolveCard, totals } from './journal';
+import { CleanPosition, EMERGENCY_DEFAULTS, PricePoint, ShotPosition, cleanPosition, correctedSize, emergency, fmtPnl, levelHit, openR, pnlAt, resolveCard, totals } from './journal';
 import { RULES, normalizeCoin } from './rules';
 import { esc, fmtPrice } from './render';
 
@@ -154,9 +154,11 @@ export class JournalService {
     if (r.entry && r.stop_loss && r.size) {
       const owner = await this.prisma.owner.findFirst({ where: { id: 1 } });
       const hedef = owner ? (owner.balance * RULES.RISK_PCT) / 100 : 0;
-      const kayip = (r.size * Math.abs(r.entry - r.stop_loss)) / r.entry;
-      if (hedef && kayip > hedef * 1.25)
-        out.push(`⚠️ Stop'ta kayıp ${kayip.toFixed(1)} USDT; kural işlem başına ${hedef.toFixed(1)} USDT (bakiyenin %${RULES.RISK_PCT}'i). Pozisyon karttakinden büyük.`);
+      const d = correctedSize(r.entry, r.stop_loss, r.size, hedef, r.leverage);
+      if (d)
+        out.push(
+          `⚠️ Stop'ta kayıp ${d.loss.toFixed(1)} USDT; kural işlem başına ${hedef.toFixed(1)} USDT (bakiyenin %${RULES.RISK_PCT}'i).\n   🔧 Düzeltme: pozisyonu ${d.size.toFixed(0)} USDT'ye indir${d.margin ? ` (marj ≈ ${d.margin.toFixed(1)} USDT)` : ''}, yani ${d.reduce.toFixed(0)} USDT'lik kısmını kapat. Stopu genişletme.`,
+        );
     }
     return out.map((x) => `\n   ${x}`).join('');
   }

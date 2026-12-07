@@ -1,4 +1,4 @@
-import { adverseMove, cleanPosition, emergency, levelHit, pnlAt, toNumber, totals } from './journal';
+import { adverseMove, cleanPosition, emergency, levelHit, pnlAt, toNumber, totals , correctedSize } from './journal';
 
 describe('işlem defteri', () => {
   it('sayı yazımlarını çözer', () => {
@@ -88,5 +88,24 @@ describe('işlem defteri', () => {
       expect(emergency(stopsuz, 94.9, h([1, 95]), now)?.kind).toBe('MARJIN'); // %5,1 x 10 = %51
       expect(emergency(stopsuz, 96, h([1, 96]), now)).toBeNull();
     });
+  });
+});
+
+describe('geç giriş düzeltmesi', () => {
+  it('stop mesafesi büyüyünce riski hedefe indiren büyüklüğü verir', () => {
+    // hedef kayıp 14 USDT; giriş 0.375, stop 0.358 (%4,53), pozisyon 386 USDT → kayıp 17,5
+    const d = correctedSize(0.375, 0.358, 386, 14, 5)!;
+    expect(d.loss).toBeCloseTo(17.5, 1);
+    expect(d.size).toBeCloseTo(308.8, 0);
+    expect(d.reduce).toBeCloseTo(77.2, 0);
+    expect(d.margin).toBeCloseTo(61.8, 0);
+    expect(d.size * (Math.abs(0.375 - 0.358) / 0.375)).toBeCloseTo(14, 5);
+  });
+  it('kayıp hedefe yakınsa ya da veri eksikse ses çıkarmaz', () => {
+    expect(correctedSize(100, 98, 700, 14, 5)).toBeNull();
+    expect(correctedSize(100, 98, 760, 14, 5)).toBeNull();
+    expect(correctedSize(100, 100, 700, 14, 5)).toBeNull();
+    expect(correctedSize(100, 98, 0, 14, 5)).toBeNull();
+    expect(correctedSize(100, 98, 900, 14)!.margin).toBeNull();
   });
 });

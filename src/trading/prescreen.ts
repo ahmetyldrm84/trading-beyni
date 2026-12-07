@@ -4,6 +4,7 @@
  * Karar yine modelindir; ön eleme yalnızca "bakmaya değer bir şey var mı" sorusunu yanıtlar.
  */
 import type { CoinFeatures } from '../market/market.service';
+import { Trend, trendBlock } from './trend';
 
 export interface PreCandidate {
   symbol: string;
@@ -49,8 +50,12 @@ export function screenCoin(f: CoinFeatures): PreCandidate | null {
   return null;
 }
 
-export function preScreen(features: CoinFeatures[]): PreCandidate[] {
-  return features.map(screenCoin).filter((c): c is PreCandidate => !!c);
+/** btcTrend verilirse 4 saatlik trende ters adaylar da elenir (trend filtresi). */
+export function preScreen(features: CoinFeatures[], btcTrend?: Trend | null, filtre?: boolean): PreCandidate[] {
+  return features
+    .map(screenCoin)
+    .filter((c): c is PreCandidate => !!c)
+    .filter((c) => !trendBlock(c.direction, c.symbol, features.find((f) => f.symbol === c.symbol)?.trend_4h, btcTrend, filtre));
 }
 
 /** Aday yokken gönderilecek tek satırlık durum özeti. */

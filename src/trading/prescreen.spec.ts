@@ -63,4 +63,13 @@ describe('ön eleme', () => {
   it('sessiz özet majörlerin durumunu yazar', () => {
     expect(quietSummary([f({ symbol: 'BTC' }), f({ ...up, symbol: 'ETH' })])).toBe('2 adayda trend + kırılım yok: BTC yatay (RSI 50), ETH yukarı (RSI 62)');
   });
+
+  it('4 saatlik trende ters adayı eler (trend filtresi)', () => {
+    const kirilim = { ...up, last12_closes_1h: [100, 100.5, 101, 101.2, 101.5, 102, 102.2, 102.5, 103, 103.2, 103.5, 104] };
+    const aday = f({ ...kirilim, symbol: 'SOL', trend_4h: 'FLAT' });
+    expect(preScreen([aday], 'FLAT', true)).toHaveLength(1);
+    expect(preScreen([aday], 'DOWN', true)).toEqual([]);
+    expect(preScreen([f({ ...kirilim, symbol: 'SOL', trend_4h: 'DOWN' })], 'FLAT', true)).toEqual([]);
+    expect(preScreen([aday], 'DOWN', false)).toHaveLength(1);
+  });
 });
