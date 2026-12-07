@@ -37,6 +37,7 @@ jobs:
       ON_ELEME_AZAMI_SAAT: ${{ vars.ON_ELEME_AZAMI_SAAT }}
       ACIL_UYARI: ${{ vars.ACIL_UYARI }}
       TREND_FILTRESI: ${{ vars.TREND_FILTRESI }}
+      SERT_HAREKET_ALARMI: ${{ vars.SERT_HAREKET_ALARMI }}
       ACIL_5DK: ${{ vars.ACIL_5DK }}
       ACIL_15DK: ${{ vars.ACIL_15DK }}
       STOCK_AUTO: ${{ vars.STOCK_AUTO }}
