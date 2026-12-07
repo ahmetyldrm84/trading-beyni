@@ -65,6 +65,7 @@ Bot, deponun **Actions** sekmesindeki "Trading Beyni" iş akışının içinde k
 | `ON_ELEME_AZAMI_SAAT` | `4` | Bu kadar saattir model hiç bakmadıysa aday olmasa da bir kez bakar. `0` = hiç |
 | `ACIL_UYARI` | `acik` | Açık pozisyonda sert ters hareket uyarısı. Kapatmak için `kapali` |
 | `TREND_FILTRESI` | `acik` | 4 saatlik trend filtresi: BTC'nin ya da coinin 4 saatlik trendi (EMA20/EMA50) aşağıyken LONG, yukarıyken SHORT kartı verilmez. Kapatmak için `kapali` |
+| `SERT_HAREKET_ALARMI` | `kapali` | Piyasa geneli "SERT HAREKET ALARMI" mesajı (BTC/ETH/SOL ve hacimli coinlerde büyük hareket haberi). Açmak için `acik`. Açık pozisyon ACİL uyarısından bağımsızdır |
 | `ACIL_5DK` / `ACIL_15DK` | `1.5` / `2.5` | Acil uyarı eşikleri (% aleyhe hareket) |
 | `STOCK_AUTO` | `kapali` | NASDAQ otomatik taraması |
 
@@ -125,8 +126,7 @@ Sonra **/bakiye 200** yaz.
 | `hisse tara`, `NVDA alınır mı?` | NASDAQ-100 hisse kartı (kaldıraçsız, sadece LONG) |
 | Diğer her şey | Serbest sohbet |
 
-**Otomatik nöbet:** 30 dakikada bir kendiliğinden tarar (00:30-08:00 arası hariç). BTC/ETH/SOL'de sert hareket varsa alarm,
-fırsat (güven ≥6) varsa hazır kart, yoksa tek satır "bekle" bildirimi gönderir. Aynı fırsatı 8 saat içinde tekrar göndermez.
+**Otomatik nöbet:** 30 dakikada bir kendiliğinden tarar (00:30-08:00 arası hariç). Fırsat (güven ≥6) varsa hazır kart, yoksa tek satır "bekle" bildirimi gönderir. Aynı fırsatı 8 saat içinde tekrar göndermez.
 NASDAQ otomatik taraması varsayılan olarak kapalı; açmak için `.env` içinde `STOCK_AUTO=acik`.
 
 ## USB diskten çalıştırma (istediğin Windows PC'de)
