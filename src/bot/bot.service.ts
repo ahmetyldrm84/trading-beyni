@@ -506,10 +506,11 @@ instruction sadece intent=instruction ise dolu olsun, yoksa null. constraints'te
       await this.tg.send(chatId, html);
     };
 
-    // ---- 1) Sharp move alerts ----
+    // ---- 1) Sharp move alerts (piyasa geneli; varsayılan kapalı, SERT_HAREKET_ALARMI=acik ile açılır) ----
     try {
       const { source, tickers } = await this.market.getTickers();
       result.source = source;
+      if ((process.env.SERT_HAREKET_ALARMI || 'kapali').toLowerCase() !== 'acik') throw null;
       const thresholds: Record<string, { h1: number; h24: number }> = {
         BTC: { h1: 2, h24: 6 },
         ETH: { h1: 3, h24: 8 },
@@ -555,8 +556,10 @@ instruction sadece intent=instruction ise dolu olsun, yoksa null. constraints'te
             await this.prisma.sent_signal.create({ data: { kind: 'ALERT', origin: 'AUTO', symbol: a.sym, direction: a.dir, alert_key: a.key } });
       }
     } catch (e) {
-      result.alertError = (e as Error).message;
-      this.logger.error(`Auto alert step failed: ${(e as Error).message}`);
+      if (e) {
+        result.alertError = (e as Error).message;
+        this.logger.error(`Auto alert step failed: ${(e as Error).message}`);
+      }
     }
 
     // ---- 2) Proactive trade card ----
@@ -767,7 +770,7 @@ instruction sadece intent=instruction ise dolu olsun, yoksa null. constraints'te
       '',
       '• /yardim → bu liste',
       '',
-      `🤖 Otomatik nöbet: kripto 30 dakikada bir (gece 00:30-08:00 hariç)${(process.env.STOCK_AUTO || '').toLowerCase() === 'acik' ? '; NASDAQ piyasa açıkken hafta içi saatlik' : ' (NASDAQ otomatik taraması kapalı, "hisse tara" ile elle)'}. Sert hareket alarmı + güven ≥${RULES.AUTO_CARD_MIN_CONFIDENCE} fırsatlarda hazır kart, aynı fırsat tekrar gönderilmez. Takipteki pozisyonlara dakikada bir bakarım: TP/SL seviyesinde haber, aleyhe sert kırılımda 🚨 ACİL uyarısı.`,
+      `🤖 Otomatik nöbet: kripto 30 dakikada bir (gece 00:30-08:00 hariç)${(process.env.STOCK_AUTO || '').toLowerCase() === 'acik' ? '; NASDAQ piyasa açıkken hafta içi saatlik' : ' (NASDAQ otomatik taraması kapalı, "hisse tara" ile elle)'}. Güven ≥${RULES.AUTO_CARD_MIN_CONFIDENCE} fırsatlarda hazır kart, aynı fırsat tekrar gönderilmez. Takipteki pozisyonlara dakikada bir bakarım: TP/SL seviyesinde haber, aleyhe sert kırılımda 🚨 ACİL uyarısı.`,
       '💬 Bunlar dışında benimle serbestçe sohbet edebilirsin.',
     ].join('\n');
   }
