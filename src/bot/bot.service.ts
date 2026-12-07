@@ -370,10 +370,16 @@ export class BotService {
   }
 
   private async deleteInstruction(chatId: bigint, arg: string) {
-    const id = parseInt(arg, 10);
-    if (!id) return this.reply(chatId, 'Kullanım: <code>/talimat_sil 3</code> (ID için /talimatlar)', false);
-    const r = await this.prisma.instruction.updateMany({ where: { id, active: true }, data: { active: false } });
-    return this.reply(chatId, r.count ? `🗑 Talimat #${id} silindi.` : `#${id} numaralı aktif talimat bulunamadı.`, false);
+    // Birden çok numara verilebilir: /talimat_sil 2 3 4
+    const ids = Array.from(new Set((arg.match(/\d+/g) || []).map((x) => parseInt(x, 10)).filter((x) => x > 0))).slice(0, 30);
+    if (!ids.length) return this.reply(chatId, 'Kullanım: <code>/talimat_sil 3</code> ya da birden çok: <code>/talimat_sil 2 3 4</code> (ID için /talimatlar)', false);
+    const silinen: number[] = [];
+    for (const id of ids) {
+      const r = await this.prisma.instruction.updateMany({ where: { id, active: true }, data: { active: false } });
+      if (r.count) silinen.push(id);
+    }
+    const yok = ids.filter((x) => !silinen.includes(x));
+    return this.reply(chatId, `${silinen.length ? `🗑 Silinen talimat: ${silinen.map((x) => `#${x}`).join(', ')}.` : ''}${yok.length ? `${silinen.length ? '\n' : ''}Aktif talimat bulunamadı: ${yok.map((x) => `#${x}`).join(', ')}.` : ''}`, false);
   }
 
   // ===================== Free chat + instruction memory =====================
