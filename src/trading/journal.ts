@@ -142,6 +142,9 @@ export interface EmergencyConfig {
 }
 export const EMERGENCY_DEFAULTS: EmergencyConfig = { move5: 1.5, move15: 2.5, marginLossPct: 50 };
 
+/** Stop mesafesine bağlı sert hareket eşiği: 5 dakikada mesafenin yarısı, 15 dakikada dörtte üçü (gürültüye karşı alt sınırlarla). */
+export const STOP_YAKIN = { pay5: 0.5, pay15: 0.75, min5: 0.3, min15: 0.4 };
+
 export interface Emergency {
   kind: 'SERT' | 'STOP' | 'MARJIN';
   text: string;
@@ -185,6 +188,18 @@ export function emergency(
   if (m5 >= cfg.move5 * k) return { kind: 'SERT', text: `son 5 dakikada aleyhine %${m5.toFixed(2)} sert hareket` };
   const m15 = adverseMove(p.direction, history, now, 15 * 60_000 + 15_000, price);
   if (m15 >= cfg.move15 * k) return { kind: 'SERT', text: `son 15 dakikada aleyhine %${m15.toFixed(2)} sert hareket` };
+  // Stop mesafesine göre: pozisyon zarardayken fiyat kısa sürede stopa giden yolun büyük kısmını kat ettiyse (dar stoplu işlemler için).
+  if (p.entry && p.stopLoss) {
+    const mesafe = (Math.abs(p.entry - p.stopLoss) / p.entry) * 100;
+    const zararda = short ? price > p.entry : price < p.entry;
+    const kalan = (Math.abs(price - p.stopLoss) / price) * 100;
+    if (mesafe > 0 && zararda) {
+      const e5 = Math.max(STOP_YAKIN.min5, mesafe * STOP_YAKIN.pay5);
+      if (m5 >= e5) return { kind: 'SERT', text: `son 5 dakikada aleyhine %${m5.toFixed(2)} hareket (stop mesafesinin %${Math.round((m5 / mesafe) * 100)}'i); stopa %${kalan.toFixed(2)} kaldı` };
+      const e15 = Math.max(STOP_YAKIN.min15, mesafe * STOP_YAKIN.pay15);
+      if (m15 >= e15) return { kind: 'SERT', text: `son 15 dakikada aleyhine %${m15.toFixed(2)} hareket (stop mesafesinin %${Math.round((m15 / mesafe) * 100)}'i); stopa %${kalan.toFixed(2)} kaldı` };
+    }
+  }
   return null;
 }
 

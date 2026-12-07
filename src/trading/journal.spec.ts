@@ -91,6 +91,28 @@ describe('işlem defteri', () => {
   });
 });
 
+describe('stop mesafesine bağlı acil uyarı', () => {
+  const now = 1_000_000_000;
+  const h = (...p: [number, number][]) => p.map(([dk, price]) => ({ t: now - dk * 60_000, price }));
+  // ETH long: giriş 1484,5, stop 1460 → mesafe %1,65; yarısı %0,83
+  const eth = { symbol: 'ETH', direction: 'LONG', entry: 1484.5, leverage: 5, stopLoss: 1460 };
+  it('zarardayken 5 dakikada stop yolunun yarısı gidildiyse uyarır', () => {
+    const e = emergency(eth, 1472, h([4, 1485], [1, 1478]), now);
+    expect(e?.kind).toBe('SERT');
+    expect(e?.text).toContain('stopa %');
+  });
+  it('küçük harekette ya da kârdayken susar', () => {
+    expect(emergency(eth, 1480, h([4, 1485]), now)).toBeNull(); // %0,34 < %0,83
+    expect(emergency(eth, 1490, h([4, 1503]), now)).toBeNull(); // %0,86 geri çekilme ama hâlâ kârda
+  });
+  it('15 dakikada yolun dörtte üçünü yakalar; short için de çalışır', () => {
+    expect(emergency(eth, 1466, h([14, 1485], [9, 1480], [3, 1470]), now)?.kind).toBe('SERT');
+    const sol = { symbol: 'SOL', direction: 'SHORT', entry: 64.9, leverage: 5, stopLoss: 67 };
+    expect(emergency(sol, 66.1, h([4, 64.9]), now)?.kind).toBe('SERT'); // %1,85 ≥ %1,62
+    expect(emergency(sol, 65.3, h([4, 64.9]), now)).toBeNull();
+  });
+});
+
 describe('geç giriş düzeltmesi', () => {
   it('stop mesafesi büyüyünce riski hedefe indiren büyüklüğü verir', () => {
     // hedef kayıp 14 USDT; giriş 0.375, stop 0.358 (%4,53), pozisyon 386 USDT → kayıp 17,5
