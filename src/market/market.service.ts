@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Trend, trend4h } from '../trading/trend';
 
 export interface Ticker {
   symbol: string; // base coin, e.g. BTC
@@ -31,6 +32,8 @@ export interface CoinFeatures {
   low24h: number;
   atr14_1h_pct: number | null;
   last12_closes_1h: number[];
+  /** 4 saatlik trend (EMA20/EMA50); veri yoksa null. */
+  trend_4h?: Trend | null;
 }
 
 export interface MarketSnapshot {
@@ -40,6 +43,8 @@ export interface MarketSnapshot {
   top50: Ticker[];
   fearGreed: { value: number; label: string } | null;
   klineSource: string | null;
+  /** BTC 4 saatlik trendi (trend filtresi için); veri yoksa null. */
+  btcTrend4h: Trend | null;
   features: CoinFeatures[];
   errors: string[];
 }
@@ -48,10 +53,11 @@ type Source = 'Binance Futures' | 'Gate.io Futures' | 'Bybit Linear' | 'OKX Swap
 const ORDER: Source[] = ['Binance Futures', 'Gate.io Futures', 'Bybit Linear', 'OKX Swap', 'CoinGecko'];
 const KLINE_SOURCES: Source[] = ['Binance Futures', 'Gate.io Futures', 'Bybit Linear', 'OKX Swap'];
 const CACHE_MS = 60_000;
-export type KlineInterval = '15m' | '1h';
+export type KlineInterval = '15m' | '1h' | '4h';
 const KLINE_IV: Record<KlineInterval, { binance: string; gate: string; bybit: string; okx: string }> = {
   '15m': { binance: '15m', gate: '15m', bybit: '15', okx: '15m' },
   '1h': { binance: '1h', gate: '1h', bybit: '60', okx: '1H' },
+  '4h': { binance: '4h', gate: '4h', bybit: '240', okx: '4H' },
 };
 /** Taranan coin sayısı (hacme göre ilk N). TARAMA_COIN_SAYISI ile ayarlanır: 20-200, varsayılan 50. Elle "tara 100" yazınca o tarama için ayrı sayı kullanılır. */
 export const clampCoinCount = (x: number): number => Math.min(200, Math.max(20, Math.round(x)));
@@ -334,6 +340,15 @@ export class MarketService {
     });
   }
 
+  /** 4 saatlik trend: kapanmış mumların EMA20/EMA50'si + güncel fiyat. Veri alınamazsa null. */
+  async getTrend4h(sym: string, preferred?: string): Promise<Trend | null> {
+    const r = await this.getKlines(sym, preferred, 90, '4h').catch(() => null);
+    if (!r || !r.klines.length) return null;
+    const price = r.klines[r.klines.length - 1].c;
+    const kapali = r.klines.filter((k) => k.t + 4 * 3600_000 <= Date.now());
+    return trend4h(kapali.map((k) => k.c), price);
+  }
+
   async getFearGreed(): Promise<{ value: number; label: string } | null> {
     return this.cached('fng', async () => {
       try {
@@ -429,9 +444,11 @@ export class MarketService {
         const r = await this.getKlines(s, source);
         if (!r) return null;
         klineSource = klineSource ?? r.source;
-        return MarketService.features(s, r.klines, bySym.get(s));
+        return { ...MarketService.features(s, r.klines, bySym.get(s)), trend_4h: await this.getTrend4h(s, source) };
       }),
     );
+    const feats = results.filter(Boolean) as CoinFeatures[];
+    const btcTrend4h = feats.find((x) => x.symbol === 'BTC')?.trend_4h ?? (await this.getTrend4h('BTC', source));
     return {
       source,
       fetchedAt: new Date().toISOString(),
@@ -439,7 +456,8 @@ export class MarketService {
       top50,
       fearGreed,
       klineSource,
-      features: results.filter(Boolean) as CoinFeatures[],
+      btcTrend4h,
+      features: feats,
       errors,
     };
   }
